@@ -23,7 +23,12 @@
 - **用户配置目录**：`%APPDATA%\YLCodium`
 - **插件市场**：Open VSX（`https://open-vsx.org/vscode/gallery`）
 - **自定义图标**：VS Code 经典纯蓝三阶折带风格 YLCodium 专属图标（透明底、`#0065A9` / `#007ACC` / `#1F9CF0`，[`assets/icon.svg`](assets/icon.svg) + [`assets/win32/`](assets/win32/) 全套 `.ico` / `.png` / 多 DPI Inno Setup 安装向导 `.bmp` 及空编辑器水印 SVG；如需修改图标，编辑 `assets/icon.svg` 后运行 `./scripts/generate-icons.sh` 即可重新生成）
-- **内置 AI 入口清理**：通过 [`scripts/configure.mjs`](scripts/configure.mjs) 在 `product.json` 中移除 `defaultChatAgent` 等字段，并容错将 `chat.disableAIFeatures` 默认设为 `true`、`chat.titleBar.openInAgentsWindow.enabled` 默认设为 `false`（不维护易冲突的源码补丁；如后续想临时开启仍可在 `settings.json` 中手动覆写）
+- **内置 AI 与隐私默认开关**：通过 [`scripts/configure.mjs`](scripts/configure.mjs) 在 `product.json` 中移除 `defaultChatAgent` 等字段，并参考 VSCodium 容错修改以下内置默认值（不维护易冲突的源码补丁，后续仍可在 `settings.json` 中手动覆写）：
+  - `chat.disableAIFeatures`: `true`（关闭内置 Copilot / AI 界面）
+  - `chat.titleBar.openInAgentsWindow.enabled`: `false`（隐藏标题栏 Open in Agents 按钮）
+  - `telemetry.telemetryLevel`: `"off"`、`telemetry.feedback.enabled`: `false`、`telemetry.editStats.enabled`: `false`（全面关闭遥测与反馈统计）
+  - `workbench.enableExperiments`: `false`、`workbench.settings.enableNaturalLanguageSearch`: `false`（关闭 A/B 实验与云端设置检索）
+  - `update.mode`: `"none"`（关闭自编译版无效的内置更新检查）
 - **构建流程**：自动清理 Runner 磁盘空间 → 检出本仓库 → 浅克隆指定 tag → 按 `.nvmrc` 安装 Node.js → 执行 `scripts/configure.mjs`（注入品牌/图标/默认配置）→ 将 Windows SDK 的 `signtool.exe` 加入 `PATH` → 自动识别 `pnpm` / `npm` 编译 `min`、`inno-updater`、`user-setup`、`system-setup` → 分别上传三个 Artifact。
 
 ## 注意事项

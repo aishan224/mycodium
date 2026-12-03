@@ -115,18 +115,55 @@ function walkTsFiles(dir, out = []) {
 }
 
 const settingPatches = [
+  // AI / Copilot UI (verified effective on VS Code 1.149+)
   {
     name: 'chat.disableAIFeatures',
-    // Matches either 'chat.disableAIFeatures': { ... } or [ChatConfiguration.DisableAIFeatures]: { ... }
     keyPattern: /(?:['"]chat\.disableAIFeatures['"]|\[[^\]]*DisableAIFeatures[^\]]*\])\s*:\s*\{/g,
-    fromDefault: 'false',
-    toDefault: 'true',
+    fromPattern: 'false',
+    toValue: 'true',
   },
   {
     name: 'chat.titleBar.openInAgentsWindow.enabled',
     keyPattern: /(?:['"]chat\.titleBar\.openInAgentsWindow\.enabled['"]|\[[^\]]*OpenInAgentsWindow[^\]]*\])\s*:\s*\{/g,
-    fromDefault: 'true',
-    toDefault: 'false',
+    fromPattern: 'true',
+    toValue: 'false',
+  },
+  // VSCodium-aligned privacy, experiments & update defaults
+  {
+    name: 'telemetry.telemetryLevel',
+    keyPattern: /(?:['"]telemetry\.telemetryLevel['"]|\[[^\]]*TELEMETRY_SETTING_ID[^\]]*\])\s*:\s*\{/g,
+    fromPattern: 'TelemetryConfiguration\\.ON',
+    toValue: 'TelemetryConfiguration.OFF',
+  },
+  {
+    name: 'telemetry.feedback.enabled',
+    keyPattern: /(?:['"]telemetry\.feedback\.enabled['"]|\[[^\]]*TELEMETRY_FEEDBACK[^\]]*\])\s*:\s*\{/g,
+    fromPattern: 'true',
+    toValue: 'false',
+  },
+  {
+    name: 'telemetry.editStats.enabled',
+    keyPattern: /['"]telemetry\.editStats\.enabled['"]\s*:\s*\{/g,
+    fromPattern: 'true',
+    toValue: 'false',
+  },
+  {
+    name: 'workbench.enableExperiments',
+    keyPattern: /['"]workbench\.enableExperiments['"]\s*:\s*\{/g,
+    fromPattern: 'true',
+    toValue: 'false',
+  },
+  {
+    name: 'workbench.settings.enableNaturalLanguageSearch',
+    keyPattern: /['"]workbench\.settings\.enableNaturalLanguageSearch['"]\s*:\s*\{/g,
+    fromPattern: 'true',
+    toValue: 'false',
+  },
+  {
+    name: 'update.mode',
+    keyPattern: /['"]update\.mode['"]\s*:\s*\{/g,
+    fromPattern: `['"]default['"]`,
+    toValue: `'none'`,
   },
 ];
 
@@ -141,7 +178,7 @@ function patchSettingBlock(content, patch) {
     // Find matching closing brace of this property object (small bounded scan)
     let depth = 1;
     let i = startIdx;
-    const limit = Math.min(updated.length, startIdx + 2500);
+    const limit = Math.min(updated.length, startIdx + 3000);
     while (i < limit && depth > 0) {
       const ch = updated[i];
       if (ch === '{') depth++;
@@ -151,9 +188,10 @@ function patchSettingBlock(content, patch) {
     if (depth !== 0) continue;
 
     const block = updated.slice(startIdx, i);
-    const defaultRegex = new RegExp(`(\\bdefault\\s*:\\s*)${patch.fromDefault}\\b`);
+    // Match both bare `default:` and quoted `'default':` / `"default":`
+    const defaultRegex = new RegExp(`((?:^|[,{\\s])['"]?default['"]?\\s*:\\s*)(?:${patch.fromPattern})(?=[,\\s}])`);
     if (defaultRegex.test(block)) {
-      const newBlock = block.replace(defaultRegex, `$1${patch.toDefault}`);
+      const newBlock = block.replace(defaultRegex, `$1${patch.toValue}`);
       updated = updated.slice(0, startIdx) + newBlock + updated.slice(i);
       changed = true;
       patch.keyPattern.lastIndex = startIdx + newBlock.length;
@@ -163,22 +201,25 @@ function patchSettingBlock(content, patch) {
   return { changed, content: updated };
 }
 
-const workbenchDir = path.join(vscodeDir, 'src', 'vs', 'workbench');
-const tsFiles = walkTsFiles(workbenchDir);
+const scanRoots = [
+  path.join(vscodeDir, 'src', 'vs', 'workbench'),
+  path.join(vscodeDir, 'src', 'vs', 'platform'),
+];
+const tsFiles = scanRoots.flatMap((dir) => walkTsFiles(dir));
 
 for (const patch of settingPatches) {
   let hitCount = 0;
   for (const file of tsFiles) {
     const raw = fs.readFileSync(file, 'utf8');
-    if (!raw.includes('default:') && !raw.includes('default :')) continue;
+    if (!raw.includes('default')) continue;
     const res = patchSettingBlock(raw, patch);
     if (res.changed) {
       fs.writeFileSync(file, res.content);
       hitCount++;
-      console.log(`[ai-defaults] Flipped ${patch.name} (${patch.fromDefault} -> ${patch.toDefault}) in ${path.relative(vscodeDir, file)}`);
+      console.log(`[defaults] Updated ${patch.name} -> ${patch.toValue} in ${path.relative(vscodeDir, file)}`);
     }
   }
   if (hitCount === 0) {
-    console.warn(`[ai-defaults] Warning: could not find ${patch.name} default registration (skipped safely).`);
+    console.warn(`[defaults] Warning: could not find ${patch.name} default registration (skipped safely).`);
   }
 }
