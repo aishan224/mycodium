@@ -80,7 +80,22 @@ jobs:
           fs.writeFileSync(p, JSON.stringify(product, null, 2));
           EOF
 
-      # 5. 安装依赖并编译 Windows 便携版产物（兼容新版 pnpm 与旧版 npm）
+      # 5. 将 Windows SDK 中的 signtool.exe 加入 PATH（打包收尾阶段需要调用）
+      - name: Add Windows SDK (signtool.exe) to PATH
+        shell: pwsh
+        run: |
+          $signtool = Get-ChildItem -Path "C:\Program Files (x86)\Windows Kits\10\bin" -Filter "signtool.exe" -Recurse -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -match '\\x64\\signtool\.exe$' } |
+            Sort-Object FullName -Descending |
+            Select-Object -First 1
+          if (-not $signtool) {
+            Write-Error "signtool.exe not found under Windows Kits"
+            exit 1
+          }
+          Write-Host "Found signtool.exe at: $($signtool.FullName)"
+          $signtool.DirectoryName | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      # 6. 安装依赖并编译 Windows 便携版产物（兼容新版 pnpm 与旧版 npm）
       - name: Install dependencies & Build
         working-directory: vscode
         shell: bash
