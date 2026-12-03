@@ -5,7 +5,10 @@ const rootDir = process.cwd();
 const vscodeDir = path.join(rootDir, 'vscode');
 
 // ---------------------------------------------------------------------------
-// 1. Configure vscode/product.json (Open VSX, Branding & strip AI/telemetry hooks)
+// 1. Configure vscode/product.json (Open VSX, Branding & strip telemetry URLs)
+//    NOTE: Keep `defaultChatAgent` intact — VS Code 1.149+ throws at renderer
+//    startup (`onboardingVariationA.ts`) if `defaultChatAgent` is missing.
+//    AI UI is cleanly disabled via `chat.disableAIFeatures: true` below.
 // ---------------------------------------------------------------------------
 const productPath = path.join(vscodeDir, 'product.json');
 const product = JSON.parse(fs.readFileSync(productPath, 'utf8'));
@@ -37,10 +40,6 @@ Object.assign(product, {
 });
 
 const keysToDelete = [
-  'defaultChatAgent',
-  'chatParticipantRegistry',
-  'aiConfig',
-  'defaultAccount',
   'tasConfig',
   'experimentsUrl',
   'npsSurveyUrl',
@@ -98,84 +97,103 @@ if (fs.existsSync(letterpressDir)) {
 }
 
 // ---------------------------------------------------------------------------
-// 3. Lightweight, zero-conflict default overrides for AI UI settings
-//    (Never fails the build if upstream renames/moves a setting.)
+// 3. Lightweight, zero-conflict default overrides for AI & VSCodium settings
+//    Two-pass symbol resolution: finds literal setting keys AND any const/enum
+//    identifiers bound to those keys, then flips their `default:` value safely.
 // ---------------------------------------------------------------------------
 function walkTsFiles(dir, out = []) {
   if (!fs.existsSync(dir)) return out;
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === 'test' || entry.name === 'tests' || entry.name === 'node_modules') continue;
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       walkTsFiles(full, out);
-    } else if (entry.isFile() && entry.name.endsWith('.ts') && !entry.name.endsWith('.test.ts')) {
+    } else if (entry.isFile() && entry.name.endsWith('.ts') && !entry.name.endsWith('.test.ts') && !entry.name.endsWith('.d.ts')) {
       out.push(full);
     }
   }
   return out;
 }
 
+function escapeRegExp(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 const settingPatches = [
   // AI / Copilot UI (verified effective on VS Code 1.149+)
   {
     name: 'chat.disableAIFeatures',
-    keyPattern: /(?:['"]chat\.disableAIFeatures['"]|\[[^\]]*DisableAIFeatures[^\]]*\])\s*:\s*\{/g,
     fromPattern: 'false',
     toValue: 'true',
   },
   {
     name: 'chat.titleBar.openInAgentsWindow.enabled',
-    keyPattern: /(?:['"]chat\.titleBar\.openInAgentsWindow\.enabled['"]|\[[^\]]*OpenInAgentsWindow[^\]]*\])\s*:\s*\{/g,
     fromPattern: 'true',
     toValue: 'false',
   },
   // VSCodium-aligned privacy, experiments & update defaults
   {
     name: 'telemetry.telemetryLevel',
-    keyPattern: /(?:['"]telemetry\.telemetryLevel['"]|\[[^\]]*TELEMETRY_SETTING_ID[^\]]*\])\s*:\s*\{/g,
     fromPattern: 'TelemetryConfiguration\\.ON',
     toValue: 'TelemetryConfiguration.OFF',
   },
   {
     name: 'telemetry.feedback.enabled',
-    keyPattern: /(?:['"]telemetry\.feedback\.enabled['"]|\[[^\]]*TELEMETRY_FEEDBACK[^\]]*\])\s*:\s*\{/g,
     fromPattern: 'true',
     toValue: 'false',
   },
   {
     name: 'telemetry.editStats.enabled',
-    keyPattern: /['"]telemetry\.editStats\.enabled['"]\s*:\s*\{/g,
     fromPattern: 'true',
     toValue: 'false',
   },
   {
     name: 'workbench.enableExperiments',
-    keyPattern: /['"]workbench\.enableExperiments['"]\s*:\s*\{/g,
     fromPattern: 'true',
     toValue: 'false',
   },
   {
     name: 'workbench.settings.enableNaturalLanguageSearch',
-    keyPattern: /['"]workbench\.settings\.enableNaturalLanguageSearch['"]\s*:\s*\{/g,
     fromPattern: 'true',
     toValue: 'false',
   },
   {
     name: 'update.mode',
-    keyPattern: /['"]update\.mode['"]\s*:\s*\{/g,
     fromPattern: `['"]default['"]`,
     toValue: `'none'`,
   },
 ];
 
-function patchSettingBlock(content, patch) {
+const tsFiles = walkTsFiles(path.join(vscodeDir, 'src', 'vs'));
+const fileCache = new Map();
+for (const file of tsFiles) {
+  fileCache.set(file, fs.readFileSync(file, 'utf8'));
+}
+
+// Pass 1: discover any const/enum identifiers assigned to each setting string
+function discoverIdentifiers(settingName) {
+  const escaped = escapeRegExp(settingName);
+  const assignRe = new RegExp(`\\b([A-Za-z_][A-Za-z0-9_]*)\\s*(?::\\s*string\\s*)?=\\s*['"]${escaped}['"]`, 'g');
+  const ids = new Set();
+  for (const content of fileCache.values()) {
+    if (!content.includes(settingName)) continue;
+    assignRe.lastIndex = 0;
+    let m;
+    while ((m = assignRe.exec(content)) !== null) {
+      ids.add(m[1]);
+    }
+  }
+  return [...ids];
+}
+
+function patchSettingBlock(content, keyPattern, patch) {
   let changed = false;
   let updated = content;
-  patch.keyPattern.lastIndex = 0;
+  keyPattern.lastIndex = 0;
 
   let match;
-  while ((match = patch.keyPattern.exec(updated)) !== null) {
+  while ((match = keyPattern.exec(updated)) !== null) {
     const startIdx = match.index + match[0].length;
-    // Find matching closing brace of this property object (small bounded scan)
     let depth = 1;
     let i = startIdx;
     const limit = Math.min(updated.length, startIdx + 3000);
@@ -188,38 +206,41 @@ function patchSettingBlock(content, patch) {
     if (depth !== 0) continue;
 
     const block = updated.slice(startIdx, i);
-    // Match both bare `default:` and quoted `'default':` / `"default":`
     const defaultRegex = new RegExp(`((?:^|[,{\\s])['"]?default['"]?\\s*:\\s*)(?:${patch.fromPattern})(?=[,\\s}])`);
     if (defaultRegex.test(block)) {
       const newBlock = block.replace(defaultRegex, `$1${patch.toValue}`);
       updated = updated.slice(0, startIdx) + newBlock + updated.slice(i);
       changed = true;
-      patch.keyPattern.lastIndex = startIdx + newBlock.length;
+      keyPattern.lastIndex = startIdx + newBlock.length;
     }
   }
 
   return { changed, content: updated };
 }
 
-const scanRoots = [
-  path.join(vscodeDir, 'src', 'vs', 'workbench'),
-  path.join(vscodeDir, 'src', 'vs', 'platform'),
-];
-const tsFiles = scanRoots.flatMap((dir) => walkTsFiles(dir));
-
+// Pass 2: apply patches for literal key or `[...<identifier>]: {`
 for (const patch of settingPatches) {
+  const ids = discoverIdentifiers(patch.name);
+  const escapedName = escapeRegExp(patch.name);
+  const keyAlternatives = [`['"]${escapedName}['"]`];
+  for (const id of ids) {
+    keyAlternatives.push(`\\[(?:[A-Za-z0-9_.]+\\.)?${escapeRegExp(id)}\\]`);
+  }
+  const keyPattern = new RegExp(`(?:${keyAlternatives.join('|')})\\s*:\\s*\\{`, 'g');
+
   let hitCount = 0;
-  for (const file of tsFiles) {
-    const raw = fs.readFileSync(file, 'utf8');
+  for (const [file, raw] of fileCache.entries()) {
     if (!raw.includes('default')) continue;
-    const res = patchSettingBlock(raw, patch);
+    if (!raw.includes(patch.name) && !ids.some((id) => raw.includes(id))) continue;
+    const res = patchSettingBlock(raw, keyPattern, patch);
     if (res.changed) {
       fs.writeFileSync(file, res.content);
+      fileCache.set(file, res.content);
       hitCount++;
       console.log(`[defaults] Updated ${patch.name} -> ${patch.toValue} in ${path.relative(vscodeDir, file)}`);
     }
   }
   if (hitCount === 0) {
-    console.warn(`[defaults] Warning: could not find ${patch.name} default registration (skipped safely).`);
+    console.warn(`[defaults] Warning: could not find ${patch.name} default registration (ids=${ids.join(',') || 'none'}).`);
   }
 }
