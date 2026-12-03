@@ -1,0 +1,5 @@
+# Local build artifacts
+vscode/
+VSCode-*/
+*.zip
+.DS_Store

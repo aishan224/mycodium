@@ -1,0 +1,107 @@
+name: Build Custom Code-OSS (Windows)
+
+on:
+  workflow_dispatch:
+    inputs:
+      vscode_tag:
+        description: 'VS Code Git Tag (例如 1.149.0)'
+        required: true
+        default: '1.149.0'
+      arch:
+        description: '目标架构'
+        required: true
+        default: 'x64'
+        type: choice
+        options:
+          - x64
+          - arm64
+
+jobs:
+  build-windows:
+    runs-on: windows-2022
+    timeout-minutes: 120
+
+    steps:
+      # 1. 标准 Windows Runner 默认剩余磁盘只有 ~14GB，编 VS Code 前必须先清理空间
+      - name: Free up disk space
+        shell: pwsh
+        run: |
+          $paths = @(
+            "C:\Android",
+            "C:\SeleniumWebDrivers",
+            "C:\Program Files\dotnet\packs",
+            "C:\Program Files (x86)\Android",
+            "C:\ghcup",
+            "C:\Strawberry"
+          )
+          foreach ($p in $paths) {
+            if (Test-Path $p) {
+              Remove-Item -Path $p -Recurse -Force -ErrorAction SilentlyContinue
+            }
+          }
+          Get-PSDrive C, D -ErrorAction SilentlyContinue | Format-Table Name, @{n="Free(GB)";e={[math]::Round($_.Free/1GB,2)}}
+
+      # 2. 浅克隆指定版本的 VS Code 源码
+      - name: Clone microsoft/vscode
+        shell: bash
+        run: |
+          git clone --branch "${{ inputs.vscode_tag }}" --depth 1 https://github.com/microsoft/vscode.git vscode
+
+      # 3. 按源码根目录 .nvmrc 自动安装匹配版本的 Node.js
+      - name: Setup Node.js from .nvmrc
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: 'vscode/.nvmrc'
+
+      # 4. 修改 product.json：接入 Open VSX 插件市场、自定义名称避免与官方 VS Code 冲突
+      - name: Configure product.json (Open VSX & Branding)
+        shell: bash
+        run: |
+          node - <<'EOF'
+          const fs = require("fs");
+          const p = "vscode/product.json";
+          const product = JSON.parse(fs.readFileSync(p, "utf8"));
+          product.nameShort = "MyCodium";
+          product.nameLong = "MyCodium";
+          product.applicationName = "mycodium";
+          product.dataFolderName = ".mycodium";
+          product.win32DirName = "MyCodium";
+          product.win32NameVersion = "MyCodium";
+          product.win32RegValueName = "MyCodium";
+          product.win32AppUserModelId = "MyCodium.Editor";
+          product.win32ShellNameShort = "MyCodium";
+          product.extensionsGallery = {
+            serviceUrl: "https://open-vsx.org/vscode/gallery",
+            itemUrl: "https://open-vsx.org/vscode/item",
+            cacheUrl: "https://open-vsx.org/vscode/gallery",
+            controlUrl: "",
+            recommendationsUrl: ""
+          };
+          fs.writeFileSync(p, JSON.stringify(product, null, 2));
+          EOF
+
+      # 5. 安装依赖并编译 Windows 便携版产物
+      - name: Install dependencies & Build
+        working-directory: vscode
+        shell: bash
+        env:
+          NODE_OPTIONS: "--max-old-space-size=8192"
+        run: |
+          npm ci
+          npm run gulp "vscode-win32-${{ inputs.arch }}-min"
+
+      # 6. 打包为 ZIP（便携版，解压即用）
+      - name: Package ZIP archive
+        shell: pwsh
+        run: |
+          $src = "VSCode-win32-${{ inputs.arch }}"
+          $out = "MyCodium-win32-${{ inputs.arch }}-${{ inputs.vscode_tag }}.zip"
+          7z a -tzip $out ".\$src\*"
+
+      # 7. 上传构建产物，构建完成后直接在 Actions 页面下载
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MyCodium-win32-${{ inputs.arch }}-${{ inputs.vscode_tag }}
+          path: MyCodium-win32-${{ inputs.arch }}-${{ inputs.vscode_tag }}.zip
+          retention-days: 7
