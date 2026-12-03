@@ -25,7 +25,7 @@ rsvg-convert -w 70 -h 70 "$SVG" -o "$OUT_DIR/code_70x70.png"
 # High-res master PNG for Inno Setup BMP compositing
 rsvg-convert -w 512 -h 512 "$SVG" -o "$TMP_DIR/icon_512.png"
 
-# 3. Inno Setup WizardImageFile (inno-big-*.bmp) — deep midnight panel with centered icon
+# 3. Inno Setup WizardImageFile (inno-big-*.bmp) — flat matte charcoal panel with centered icon
 BIG_SPECS=(
   "100:164:314:116"
   "125:192:386:140"
@@ -37,7 +37,7 @@ BIG_SPECS=(
 )
 for spec in "${BIG_SPECS[@]}"; do
   IFS=':' read -r dpi w h icon_sz <<< "$spec"
-  magick -size "${w}x${h}" "gradient:#132038-#070C18" \
+  magick -size "${w}x${h}" "xc:#18181B" \
     \( "$TMP_DIR/icon_512.png" -resize "${icon_sz}x${icon_sz}" \) \
     -gravity center -composite \
     -alpha remove -alpha off -type TrueColor \
