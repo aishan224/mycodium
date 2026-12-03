@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <!-- Deep midnight-slate background -->
+    <linearGradient id="bgGrad" gradientUnits="userSpaceOnUse" x1="44" y1="44" x2="980" y2="980">
+      <stop offset="0%" stop-color="#14223B"/>
+      <stop offset="50%" stop-color="#0B1324"/>
+      <stop offset="100%" stop-color="#060A14"/>
+    </linearGradient>
+
+    <!-- Subtle top-left glass edge rim -->
+    <linearGradient id="borderGrad" gradientUnits="userSpaceOnUse" x1="52" y1="52" x2="972" y2="972">
+      <stop offset="0%" stop-color="#7DD3FC" stop-opacity="0.48"/>
+      <stop offset="45%" stop-color="#38BDF8" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#6366F1" stop-opacity="0.30"/>
+    </linearGradient>
+
+    <!-- Soft ambient cyan glow -->
+    <radialGradient id="ambientGlow" gradientUnits="userSpaceOnUse" cx="512" cy="490" r="440">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.26"/>
+      <stop offset="55%" stop-color="#3B82F6" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#0B1324" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Left arm: rich indigo-blue -->
+    <linearGradient id="leftArmGrad" gradientUnits="userSpaceOnUse" x1="272" y1="274" x2="486" y2="496">
+      <stop offset="0%" stop-color="#60A5FA"/>
+      <stop offset="55%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#4338CA"/>
+    </linearGradient>
+
+    <!-- Vertical stem: vibrant electric blue -->
+    <linearGradient id="stemGrad" gradientUnits="userSpaceOnUse" x1="486" y1="496" x2="486" y2="750">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="55%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#1D4ED8"/>
+    </linearGradient>
+
+    <!-- Horizontal L-foot: bright cyan-blue -->
+    <linearGradient id="footGrad" gradientUnits="userSpaceOnUse" x1="486" y1="750" x2="752" y2="750">
+      <stop offset="0%" stop-color="#2563EB"/>
+      <stop offset="50%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#67E8F9"/>
+    </linearGradient>
+
+    <!-- Right arm (top highlight layer): luminous ice-cyan to sky -->
+    <linearGradient id="rightArmGrad" gradientUnits="userSpaceOnUse" x1="744" y1="274" x2="486" y2="496">
+      <stop offset="0%" stop-color="#A5F3FC"/>
+      <stop offset="45%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+
+    <!-- Drop shadow under entire mark (userSpaceOnUse prevents clipping!) -->
+    <filter id="markShadow" filterUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <feDropShadow dx="0" dy="20" stdDeviation="22" flood-color="#020617" flood-opacity="0.72"/>
+    </filter>
+
+    <!-- Subtle overlap shadow cast by front ribbons onto back layers -->
+    <filter id="layerShadow" filterUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <feDropShadow dx="-6" dy="12" stdDeviation="12" flood-color="#020617" flood-opacity="0.48"/>
+    </filter>
+  </defs>
+
+  <!-- Rounded squircle app container -->
+  <rect x="44" y="44" width="936" height="936" rx="216" fill="url(#bgGrad)"/>
+  <rect x="44" y="44" width="936" height="936" rx="216" fill="url(#ambientGlow)"/>
+  <rect x="52" y="52" width="920" height="920" rx="208" fill="none" stroke="url(#borderGrad)" stroke-width="10"/>
+
+  <!-- Unified Geometric Origami Y+L Code Monogram -->
+  <g filter="url(#markShadow)">
+    <!-- Layer 1 (Back): Left upper arm of Y -->
+    <path d="M 272 274 L 486 496"
+          fill="none"
+          stroke="url(#leftArmGrad)"
+          stroke-width="112"
+          stroke-linecap="round"/>
+
+    <!-- Layer 2 (Mid): Vertical stem going straight down from center junction -->
+    <path d="M 486 496 L 486 750"
+          fill="none"
+          stroke="url(#stemGrad)"
+          stroke-width="112"
+          stroke-linecap="round"/>
+
+    <!-- Layer 3 (Front-bottom): Clean horizontal L foot with crisp overlap -->
+    <path d="M 486 750 L 748 750"
+          fill="none"
+          stroke="url(#footGrad)"
+          stroke-width="112"
+          stroke-linecap="round"
+          filter="url(#layerShadow)"/>
+
+    <!-- Layer 4 (Front-top): Luminous right upper arm of Y sweeping into junction -->
+    <path d="M 744 274 L 486 496"
+          fill="none"
+          stroke="url(#rightArmGrad)"
+          stroke-width="112"
+          stroke-linecap="round"
+          filter="url(#layerShadow)"/>
+  </g>
+</svg>

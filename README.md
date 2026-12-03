@@ -22,7 +22,9 @@
 - **插件目录**：`~/.vscode-yl/extensions`（`product.json` 的 `dataFolderName: ".vscode-yl"`）
 - **用户配置目录**：`%APPDATA%\YLCodium`
 - **插件市场**：Open VSX（`https://open-vsx.org/vscode/gallery`）
-- **构建流程**：自动清理 Runner 磁盘空间 → 浅克隆指定 tag → 按 `.nvmrc` 安装 Node.js → 注入 `product.json`（含独立 Windows Installer AppId GUID）→ 将 Windows SDK 的 `signtool.exe` 加入 `PATH` → 自动识别 `pnpm` / `npm` 编译 `min`、`inno-updater`、`user-setup`、`system-setup` → 分别上传三个 Artifact。
+- **自定义图标**：极简科技风 YLCodium 专属图标（[`assets/icon.svg`](assets/icon.svg) + [`assets/win32/`](assets/win32/) 全套 `.ico` / `.png` / 多 DPI Inno Setup 安装向导 `.bmp` 及空编辑器水印 SVG；如需修改图标，编辑 `assets/icon.svg` 后运行 `./scripts/generate-icons.sh` 即可重新生成）
+- **内置 AI 入口清理**：通过 [`scripts/configure.mjs`](scripts/configure.mjs) 在 `product.json` 中移除 `defaultChatAgent` 等字段，并容错将 `chat.disableAIFeatures` 默认设为 `true`、`chat.commandCenter.enabled` 与 `chat.titleBar.openInAgentsWindow.enabled` 默认设为 `false`（不维护易冲突的源码补丁；如后续想临时开启仍可在 `settings.json` 中手动覆写）
+- **构建流程**：自动清理 Runner 磁盘空间 → 检出本仓库 → 浅克隆指定 tag → 按 `.nvmrc` 安装 Node.js → 执行 `scripts/configure.mjs`（注入品牌/图标/默认配置）→ 将 Windows SDK 的 `signtool.exe` 加入 `PATH` → 自动识别 `pnpm` / `npm` 编译 `min`、`inno-updater`、`user-setup`、`system-setup` → 分别上传三个 Artifact。
 
 ## 注意事项
 

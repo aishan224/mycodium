@@ -41,53 +41,28 @@ jobs:
           }
           Get-PSDrive C, D -ErrorAction SilentlyContinue | Format-Table Name, @{n="Free(GB)";e={[math]::Round($_.Free/1GB,2)}}
 
-      # 2. 浅克隆指定版本的 VS Code 源码
+      # 2. 检出本仓库（包含自定义图标 assets/ 和配置脚本 scripts/）
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # 3. 浅克隆指定版本的 VS Code 源码
       - name: Clone microsoft/vscode
         shell: bash
         run: |
           git clone --branch "${{ inputs.vscode_tag }}" --depth 1 https://github.com/microsoft/vscode.git vscode
 
-      # 3. 按源码根目录 .nvmrc 自动安装匹配版本的 Node.js
+      # 4. 按源码根目录 .nvmrc 自动安装匹配版本的 Node.js
       - name: Setup Node.js from .nvmrc
         uses: actions/setup-node@v4
         with:
           node-version-file: 'vscode/.nvmrc'
 
-      # 4. 修改 product.json：接入 Open VSX 插件市场、自定义名称与目录避免与官方 VS Code / VSCodium 冲突
-      - name: Configure product.json (Open VSX & Branding)
+      # 5. 应用 YLCodium 品牌/Open VSX、替换 Windows 图标与安装向导图、默认关闭内置 AI 入口
+      - name: Configure YLCodium (product.json, icons & AI defaults)
         shell: bash
-        run: |
-          node - <<'EOF'
-          const fs = require("fs");
-          const p = "vscode/product.json";
-          const product = JSON.parse(fs.readFileSync(p, "utf8"));
-          product.nameShort = "YLCodium";
-          product.nameLong = "YLCodium";
-          product.applicationName = "ylcodium";
-          product.dataFolderName = ".vscode-yl";
-          product.win32MutexName = "ylcodium";
-          product.win32DirName = "YLCodium";
-          product.win32NameVersion = "YLCodium";
-          product.win32RegValueName = "YLCodium";
-          product.win32AppUserModelId = "YLCodium.Editor";
-          product.win32ShellNameShort = "YLCodium";
-          product.win32TunnelServiceMutex = "ylcodium-tunnelservice";
-          product.win32TunnelMutex = "ylcodium-tunnel";
-          product.win32x64AppId = "{{7A4C2E91-5B18-4D3F-9C82-1E6F3A4B8D01}}";
-          product.win32arm64AppId = "{{7A4C2E91-5B18-4D3F-9C82-1E6F3A4B8D02}}";
-          product.win32x64UserAppId = "{{7A4C2E91-5B18-4D3F-9C82-1E6F3A4B8D03}}";
-          product.win32arm64UserAppId = "{{7A4C2E91-5B18-4D3F-9C82-1E6F3A4B8D04}}";
-          product.extensionsGallery = {
-            serviceUrl: "https://open-vsx.org/vscode/gallery",
-            itemUrl: "https://open-vsx.org/vscode/item",
-            cacheUrl: "https://open-vsx.org/vscode/gallery",
-            controlUrl: "",
-            recommendationsUrl: ""
-          };
-          fs.writeFileSync(p, JSON.stringify(product, null, 2));
-          EOF
+        run: node scripts/configure.mjs
 
-      # 5. 将 Windows SDK 中的 signtool.exe 加入 PATH（打包收尾阶段需要调用）
+      # 6. 将 Windows SDK 中的 signtool.exe 加入 PATH（打包收尾阶段需要调用）
       - name: Add Windows SDK (signtool.exe) to PATH
         shell: pwsh
         run: |
