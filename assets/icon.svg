@@ -1,14 +1,45 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
-  <!-- Flat matte dark charcoal squircle (subtle neutral hairline for dark taskbars) -->
-  <rect x="44" y="44" width="936" height="936" rx="220" fill="#18181B"/>
-  <rect x="50" y="50" width="924" height="924" rx="214" fill="none" stroke="#2E2E33" stroke-width="10"/>
+  <defs>
+    <!-- Strictly clip internal fold shadows inside the ribbon union so outer edges stay 100% crisp -->
+    <clipPath id="ribbonClip">
+      <rect x="416" y="92" width="148" height="476" rx="36" transform="rotate(-45 490 494)"/>
+      <rect x="416" y="465" width="148" height="419" rx="36"/>
+      <rect x="416" y="736" width="448" height="148" rx="36"/>
+      <rect x="416" y="92" width="148" height="476" rx="36" transform="rotate(45 490 494)"/>
+    </clipPath>
 
-  <!-- Pure flat white architectural YL geometric mark (strictly 2 colors, zero gradients/shadows) -->
-  <g fill="#FFFFFF">
-    <!-- Y: left arm, right arm, vertical stem (y: 316..708, x: 224..512) -->
-    <polygon points="224,316 306,316 368,452 430,316 512,316 406,530 406,708 330,708 330,530"/>
+    <!-- Soft internal crease shadow between overlapping VS Code blue facets -->
+    <filter id="creaseShadow" filterUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <feDropShadow dx="-6" dy="8" stdDeviation="10" flood-color="#001F3B" flood-opacity="0.34"/>
+    </filter>
+  </defs>
 
-    <!-- L: clean architectural L matching exact cap height & baseline (y: 316..708, x: 564..800) -->
-    <polygon points="564,316 640,316 640,636 800,636 800,708 564,708"/>
+  <!--
+    VS Code-inspired transparent-background folded ribbon YL monogram
+    Official VS Code 3-tone solid blue palette:
+      Back facet:  #0065A9
+      Mid facet:   #007ACC
+      Front facet: #1F9CF0
+  -->
+  <g clip-path="url(#ribbonClip)">
+    <!-- 1. Back facet (#0065A9): Left arm of Y -->
+    <rect x="416" y="92" width="148" height="476" rx="36"
+          transform="rotate(-45 490 494)"
+          fill="#0065A9"/>
+
+    <!-- 2. Mid facet (#007ACC): Vertical spine of Y / L -->
+    <rect x="416" y="465" width="148" height="419" rx="36"
+          fill="#007ACC"/>
+
+    <!-- 3. Front facet (#1F9CF0): Horizontal L foot -->
+    <rect x="416" y="736" width="448" height="148" rx="36"
+          fill="#1F9CF0"
+          filter="url(#creaseShadow)"/>
+
+    <!-- 4. Front facet (#1F9CF0): Right arm of Y overlapping junction -->
+    <rect x="416" y="92" width="148" height="476" rx="36"
+          transform="rotate(45 490 494)"
+          fill="#1F9CF0"
+          filter="url(#creaseShadow)"/>
   </g>
 </svg>

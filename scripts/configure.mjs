@@ -123,12 +123,6 @@ const settingPatches = [
     toDefault: 'true',
   },
   {
-    name: 'chat.commandCenter.enabled',
-    keyPattern: /(?:['"]chat\.commandCenter\.enabled['"]|\[[^\]]*CommandCenterEnabled[^\]]*\])\s*:\s*\{/g,
-    fromDefault: 'true',
-    toDefault: 'false',
-  },
-  {
     name: 'chat.titleBar.openInAgentsWindow.enabled',
     keyPattern: /(?:['"]chat\.titleBar\.openInAgentsWindow\.enabled['"]|\[[^\]]*OpenInAgentsWindow[^\]]*\])\s*:\s*\{/g,
     fromDefault: 'true',
