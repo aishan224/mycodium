@@ -1,4 +1,4 @@
-name: Build Custom Code-OSS (Windows)
+name: Build YLCodium (Windows)
 
 on:
   workflow_dispatch:
@@ -53,7 +53,7 @@ jobs:
         with:
           node-version-file: 'vscode/.nvmrc'
 
-      # 4. 修改 product.json：接入 Open VSX 插件市场、自定义名称避免与官方 VS Code 冲突
+      # 4. 修改 product.json：接入 Open VSX 插件市场、自定义名称与目录避免与官方 VS Code / VSCodium 冲突
       - name: Configure product.json (Open VSX & Branding)
         shell: bash
         run: |
@@ -61,15 +61,22 @@ jobs:
           const fs = require("fs");
           const p = "vscode/product.json";
           const product = JSON.parse(fs.readFileSync(p, "utf8"));
-          product.nameShort = "MyCodium";
-          product.nameLong = "MyCodium";
-          product.applicationName = "mycodium";
-          product.dataFolderName = ".mycodium";
-          product.win32DirName = "MyCodium";
-          product.win32NameVersion = "MyCodium";
-          product.win32RegValueName = "MyCodium";
-          product.win32AppUserModelId = "MyCodium.Editor";
-          product.win32ShellNameShort = "MyCodium";
+          product.nameShort = "YLCodium";
+          product.nameLong = "YLCodium";
+          product.applicationName = "ylcodium";
+          product.dataFolderName = ".vscode-yl";
+          product.win32MutexName = "ylcodium";
+          product.win32DirName = "YLCodium";
+          product.win32NameVersion = "YLCodium";
+          product.win32RegValueName = "YLCodium";
+          product.win32AppUserModelId = "YLCodium.Editor";
+          product.win32ShellNameShort = "YLCodium";
+          product.win32TunnelServiceMutex = "ylcodium-tunnelservice";
+          product.win32TunnelMutex = "ylcodium-tunnel";
+          product.win32x64AppId = "{{7A4C2E91-5B18-4D3F-9C82-1E6F3A4B8D01}}";
+          product.win32arm64AppId = "{{7A4C2E91-5B18-4D3F-9C82-1E6F3A4B8D02}}";
+          product.win32x64UserAppId = "{{7A4C2E91-5B18-4D3F-9C82-1E6F3A4B8D03}}";
+          product.win32arm64UserAppId = "{{7A4C2E91-5B18-4D3F-9C82-1E6F3A4B8D04}}";
           product.extensionsGallery = {
             serviceUrl: "https://open-vsx.org/vscode/gallery",
             itemUrl: "https://open-vsx.org/vscode/item",
@@ -95,7 +102,7 @@ jobs:
           Write-Host "Found signtool.exe at: $($signtool.FullName)"
           $signtool.DirectoryName | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
-      # 6. 安装依赖并编译 Windows 便携版产物（兼容新版 pnpm 与旧版 npm）
+      # 6. 安装依赖并编译 Windows 便携版 + 用户版/系统版安装包（兼容新版 pnpm 与旧版 npm）
       - name: Install dependencies & Build
         working-directory: vscode
         shell: bash
@@ -109,24 +116,66 @@ jobs:
             npm install -g "$PM"
             pnpm --version
             pnpm install --frozen-lockfile
-            pnpm run gulp "vscode-win32-${{ inputs.arch }}-min"
+            GULP="pnpm run gulp"
           else
             npm ci
-            npm run gulp "vscode-win32-${{ inputs.arch }}-min"
+            GULP="npm run gulp"
           fi
+          $GULP "vscode-win32-${{ inputs.arch }}-min"
+          $GULP "vscode-win32-${{ inputs.arch }}-inno-updater"
+          $GULP "vscode-win32-${{ inputs.arch }}-user-setup"
+          $GULP "vscode-win32-${{ inputs.arch }}-system-setup"
 
-      # 6. 打包为 ZIP（便携版，解压即用）
-      - name: Package ZIP archive
+      # 7. 整理安装包与便携版 ZIP 到 dist/
+      - name: Package ZIP & Collect Installers
         shell: pwsh
         run: |
-          $src = "VSCode-win32-${{ inputs.arch }}"
-          $out = "MyCodium-win32-${{ inputs.arch }}-${{ inputs.vscode_tag }}.zip"
-          7z a -tzip $out ".\$src\*"
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
 
-      # 7. 上传构建产物，构建完成后直接在 Actions 页面下载
-      - name: Upload Artifact
+          $arch = "${{ inputs.arch }}"
+          $tag = "${{ inputs.vscode_tag }}"
+
+          # 便携版 ZIP
+          $src = "VSCode-win32-$arch"
+          $zipOut = "dist\YLCodium-win32-$arch-$tag.zip"
+          7z a -tzip $zipOut ".\$src\*"
+
+          # 用户版安装包（免管理员权限，推荐）
+          $userSetup = Get-ChildItem -Path "vscode\.build\win32-$arch\user-setup" -Filter "*.exe" | Select-Object -First 1
+          if (-not $userSetup) {
+            Write-Error "User setup exe not found"
+            exit 1
+          }
+          Copy-Item $userSetup.FullName "dist\YLCodiumUserSetup-$arch-$tag.exe"
+
+          # 系统版安装包（安装到 Program Files）
+          $sysSetup = Get-ChildItem -Path "vscode\.build\win32-$arch\system-setup" -Filter "*.exe" | Select-Object -First 1
+          if (-not $sysSetup) {
+            Write-Error "System setup exe not found"
+            exit 1
+          }
+          Copy-Item $sysSetup.FullName "dist\YLCodiumSetup-$arch-$tag.exe"
+
+          Get-ChildItem dist
+
+      # 8. 分别上传三种构建产物，按需下载
+      - name: Upload User Installer
         uses: actions/upload-artifact@v4
         with:
-          name: MyCodium-win32-${{ inputs.arch }}-${{ inputs.vscode_tag }}
-          path: MyCodium-win32-${{ inputs.arch }}-${{ inputs.vscode_tag }}.zip
+          name: YLCodiumUserSetup-${{ inputs.arch }}-${{ inputs.vscode_tag }}
+          path: dist/YLCodiumUserSetup-${{ inputs.arch }}-${{ inputs.vscode_tag }}.exe
+          retention-days: 7
+
+      - name: Upload System Installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: YLCodiumSetup-${{ inputs.arch }}-${{ inputs.vscode_tag }}
+          path: dist/YLCodiumSetup-${{ inputs.arch }}-${{ inputs.vscode_tag }}.exe
+          retention-days: 7
+
+      - name: Upload Portable ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: YLCodium-win32-${{ inputs.arch }}-${{ inputs.vscode_tag }}-portable
+          path: dist/YLCodium-win32-${{ inputs.arch }}-${{ inputs.vscode_tag }}.zip
           retention-days: 7
