@@ -23,15 +23,15 @@
    - 将名称与数据目录改为 `MyCodium` / `.mycodium`，避免与已安装的官方 VS Code 冲突；
    - 将 `extensionsGallery` 指向 Open VSX；
    - 不注入微软遥测端点。
-5. **编译与打包**：设置 `NODE_OPTIONS="--max-old-space-size=8192"` 防止 OOM，执行 `npm ci` 和 `npm run gulp "vscode-win32-<arch>-min"`，再用 `7z` 打包为便携版 ZIP 并上传为 Artifact。
+5. **编译与打包**：设置 `NODE_OPTIONS="--max-old-space-size=8192"` 防止 OOM，自动识别 `pnpm-lock.yaml`（新版 VS Code 使用 `pnpm`，按 `package.json` 中 `packageManager` 字段安装对应版本并执行 `pnpm install --frozen-lockfile` 和 `pnpm run gulp "vscode-win32-<arch>-min"`；旧版自动回退 `npm ci`），再用 `7z` 打包为便携版 ZIP 并上传为 Artifact。
 
 ## 可选与避坑提示
 
 - **想要 `.exe` 安装程序而非 `.zip` 便携版**：
   可在 `.github/workflows/build-win.yaml` 第 5 步 `vscode-win32-${{ inputs.arch }}-min` 之后追加：
   ```bash
-  npm run gulp "vscode-win32-${{ inputs.arch }}-inno-updater"
-  npm run gulp "vscode-win32-${{ inputs.arch }}-user-setup"
+  pnpm run gulp "vscode-win32-${{ inputs.arch }}-inno-updater"
+  pnpm run gulp "vscode-win32-${{ inputs.arch }}-user-setup"
   ```
   生成的用户版安装程序位于 `vscode/.build/win32-<arch>/user-setup/VSCodeSetup.exe`。
 - **GitHub Actions 额度**：

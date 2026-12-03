@@ -80,15 +80,25 @@ jobs:
           fs.writeFileSync(p, JSON.stringify(product, null, 2));
           EOF
 
-      # 5. 安装依赖并编译 Windows 便携版产物
+      # 5. 安装依赖并编译 Windows 便携版产物（兼容新版 pnpm 与旧版 npm）
       - name: Install dependencies & Build
         working-directory: vscode
         shell: bash
         env:
           NODE_OPTIONS: "--max-old-space-size=8192"
+          npm_config_arch: "${{ inputs.arch }}"
         run: |
-          npm ci
-          npm run gulp "vscode-win32-${{ inputs.arch }}-min"
+          if [ -f pnpm-lock.yaml ]; then
+            PM=$(node -p '(require("./package.json").packageManager || "pnpm").split("+")[0]')
+            echo "Installing package manager: $PM"
+            npm install -g "$PM"
+            pnpm --version
+            pnpm install --frozen-lockfile
+            pnpm run gulp "vscode-win32-${{ inputs.arch }}-min"
+          else
+            npm ci
+            npm run gulp "vscode-win32-${{ inputs.arch }}-min"
+          fi
 
       # 6. 打包为 ZIP（便携版，解压即用）
       - name: Package ZIP archive
