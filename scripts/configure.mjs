@@ -96,6 +96,43 @@ if (fs.existsSync(letterpressDir)) {
   console.log(`[icons] Replaced ${replacedWatermarks} empty-editor watermark SVGs.`);
 }
 
+// Replace all internal workbench/welcome `code-icon.svg` (titlebar top-left icon & Welcome tab icon)
+const masterIconSvg = path.join(rootDir, 'assets', 'icon.svg');
+function findNamedFiles(dir, targetNames, out = []) {
+  if (!fs.existsSync(dir)) return out;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === 'node_modules' || entry.name === '.git' || entry.name === 'test' || entry.name === 'tests') continue;
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      findNamedFiles(full, targetNames, out);
+    } else if (entry.isFile() && targetNames.has(entry.name)) {
+      out.push(full);
+    }
+  }
+  return out;
+}
+
+if (fs.existsSync(masterIconSvg)) {
+  const iconTargets = [
+    ...findNamedFiles(path.join(vscodeDir, 'src', 'vs'), new Set(['code-icon.svg'])),
+    ...findNamedFiles(path.join(vscodeDir, 'resources'), new Set(['code-icon.svg'])),
+  ];
+  for (const target of iconTargets) {
+    fs.copyFileSync(masterIconSvg, target);
+    console.log(`[icons] Replaced ${path.relative(vscodeDir, target)}`);
+  }
+  if (iconTargets.length === 0) {
+    console.warn('[icons] Warning: no code-icon.svg found to replace.');
+  }
+}
+
+const serverFavicon = path.join(vscodeDir, 'resources', 'server', 'favicon.ico');
+const srcCodeIco = path.join(srcWin32Icons, 'code.ico');
+if (fs.existsSync(serverFavicon) && fs.existsSync(srcCodeIco)) {
+  fs.copyFileSync(srcCodeIco, serverFavicon);
+  console.log('[icons] Replaced resources/server/favicon.ico');
+}
+
 // ---------------------------------------------------------------------------
 // 3. Lightweight, zero-conflict default overrides for AI & VSCodium settings
 //    Two-pass symbol resolution: finds literal setting keys AND any const/enum

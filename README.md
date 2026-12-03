@@ -22,7 +22,7 @@
 - **插件目录**：`~/.vscode-yl/extensions`（`product.json` 的 `dataFolderName: ".vscode-yl"`）
 - **用户配置目录**：`%APPDATA%\YLCodium`
 - **插件市场**：Open VSX（`https://open-vsx.org/vscode/gallery`）
-- **自定义图标**：VS Code 经典纯蓝三阶折带风格 YLCodium 专属图标（透明底、`#0065A9` / `#007ACC` / `#1F9CF0`，[`assets/icon.svg`](assets/icon.svg) + [`assets/win32/`](assets/win32/) 全套 `.ico` / `.png` / 多 DPI Inno Setup 安装向导 `.bmp` 及空编辑器水印 SVG；如需修改图标，编辑 `assets/icon.svg` 后运行 `./scripts/generate-icons.sh` 即可重新生成）
+- **自定义图标**：VS Code 经典纯蓝三阶折带风格 YLCodium 专属图标（透明底、`#0065A9` / `#007ACC` / `#1F9CF0`，[`assets/icon.svg`](assets/icon.svg) + [`assets/win32/`](assets/win32/) 全套 `.ico` / `.png` / 多 DPI Inno Setup 安装向导 `.bmp`、窗口左上角/Welcome 标签页 `code-icon.svg` 及空编辑器水印 SVG；如需修改图标，编辑 `assets/icon.svg` 后运行 `./scripts/generate-icons.sh` 即可重新生成）
 - **内置 AI 与隐私默认开关**：通过 [`scripts/configure.mjs`](scripts/configure.mjs) 清理 `product.json` 中的遥测/实验字段（保留 `defaultChatAgent` 避免 1.149+ 引导模块启动报错），并参考 VSCodium 容错修改以下内置默认值（不维护易冲突的源码补丁，后续仍可在 `settings.json` 中手动覆写）：
   - `chat.disableAIFeatures`: `true`（关闭内置 Copilot / AI 界面）
   - `chat.titleBar.openInAgentsWindow.enabled`: `false`（隐藏标题栏 Open in Agents 按钮）
