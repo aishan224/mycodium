@@ -29,6 +29,7 @@
   - `telemetry.telemetryLevel`: `"off"`、`telemetry.feedback.enabled`: `false`、`telemetry.editStats.enabled`: `false`（全面关闭遥测与反馈统计）
   - `workbench.enableExperiments`: `false`、`workbench.settings.enableNaturalLanguageSearch`: `false`（关闭 A/B 实验与云端设置检索）
   - `update.mode`: `"none"`（关闭自编译版无效的内置更新检查）
+  - `extensions.verifySignature`: `false`（关闭微软市场专属 VSIX 签名校验，避免 Open VSX 安装扩展报错）
 - **构建流程**：自动清理 Runner 磁盘空间 → 检出本仓库 → 浅克隆指定 tag → 按 `.nvmrc` 安装 Node.js → 执行 `scripts/configure.mjs`（注入品牌/图标/默认配置）→ 将 Windows SDK 的 `signtool.exe` 加入 `PATH` → 自动识别 `pnpm` / `npm` 编译 `min`、`inno-updater`、`user-setup`、`system-setup` → 分别上传三个 Artifact。
 
 ## 注意事项

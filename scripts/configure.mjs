@@ -204,6 +204,12 @@ const settingPatches = [
     fromPattern: `['"]default['"]`,
     toValue: `'none'`,
   },
+  // Open VSX does not sign VSIX packages with Microsoft's Marketplace certificate
+  {
+    name: 'extensions.verifySignature',
+    fromPattern: 'true',
+    toValue: 'false',
+  },
 ];
 
 const tsFiles = walkTsFiles(path.join(vscodeDir, 'src', 'vs'));
@@ -285,4 +291,23 @@ for (const patch of settingPatches) {
   if (hitCount === 0) {
     console.warn(`[defaults] Warning: could not find ${patch.name} default registration (ids=${ids.join(',') || 'none'}).`);
   }
+}
+
+// Also flip the Node-side fallback in extensionManagementService.ts when
+// `extensions.verifySignature` is undefined: `isBoolean(value) ? value : true` -> `: false`
+const verifySigFallbackRe = /(getValue\(\s*VerifyExtensionSignatureConfigKey\s*\)\s*;[\s\S]{0,120}?isBoolean\(\s*value\s*\)\s*\?\s*value\s*:\s*)true\b/g;
+let fallbackHits = 0;
+for (const [file, raw] of fileCache.entries()) {
+  if (!raw.includes('VerifyExtensionSignatureConfigKey')) continue;
+  verifySigFallbackRe.lastIndex = 0;
+  if (verifySigFallbackRe.test(raw)) {
+    const updated = raw.replace(verifySigFallbackRe, '$1false');
+    fs.writeFileSync(file, updated);
+    fileCache.set(file, updated);
+    fallbackHits++;
+    console.log(`[defaults] Updated VerifyExtensionSignatureConfigKey fallback -> false in ${path.relative(vscodeDir, file)}`);
+  }
+}
+if (fallbackHits === 0) {
+  console.warn('[defaults] Warning: could not find VerifyExtensionSignatureConfigKey Node fallback (skipped safely).');
 }
