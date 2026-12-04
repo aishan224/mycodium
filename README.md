@@ -18,8 +18,8 @@
 
 工作流文件位于 [`.github/workflows/build-win.yaml`](.github/workflows/build-win.yaml)，主要配置如下：
 
-- **应用名称 / CLI 命令**：`YLCodium` / `ylcodium`
-- **插件目录**：`~/.vscode-yl/extensions`（`product.json` 的 `dataFolderName: ".vscode-yl"`）
+- **应用名称 / CLI / 协议**：`YLCodium` / `ylcodium` / `ylcodium://`
+- **插件与共享目录**：`~/.vscode-yl/extensions`（`dataFolderName`）、`~/.vscode-yl-shared`（`sharedDataFolderName`）、远程服务端 `~/.vscode-yl-server`（完全与官方 VS Code / VSCodium 隔离）
 - **用户配置目录**：`%APPDATA%\YLCodium`
 - **插件市场**：Open VSX（`https://open-vsx.org/vscode/gallery`）
 - **自定义图标**：VS Code 经典纯蓝三阶折带风格 YLCodium 专属图标（透明底、`#0065A9` / `#007ACC` / `#1F9CF0`，[`assets/icon.svg`](assets/icon.svg) + [`assets/win32/`](assets/win32/) 全套 `.ico` / `.png` / 多 DPI Inno Setup 安装向导 `.bmp`、窗口左上角/Welcome 标签页 `code-icon.svg` 及空编辑器水印 SVG；如需修改图标，编辑 `assets/icon.svg` 后运行 `./scripts/generate-icons.sh` 即可重新生成）
